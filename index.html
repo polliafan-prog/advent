@@ -445,7 +445,7 @@ footer a{color:var(--gold2);text-decoration:none;font-weight:600}
 <script>
 /* =====================================================================
    ОКОШКИ АДВЕНТА — меняется только этот список
-   date  — день, когда окошко открывается (по московскому времени)
+   date  — день, когда окошко открывается (по дате на устройстве посетителя)
    До своего дня окошко закрыто, и что внутри, никто не видит.
    link  — ссылка на игру. Пока её нет, в окошке написано «Подарок скоро появится».
    promo — промокод (можно оставить пустым)
@@ -488,7 +488,7 @@ const ICONS={
 function mskToday(){
   const q=new URLSearchParams(location.search).get('day');      // проверка: ?day=2026-12-10
   if(q && /^\d{4}-\d{2}-\d{2}$/.test(q)) return q;
-  return new Date(Date.now()+3*3600e3).toISOString().slice(0,10);
+  const n=new Date();return n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0')+'-'+String(n.getDate()).padStart(2,'0'); // дата на устройстве посетителя
 }
 const TODAY=mskToday();
 const human=d=>{const [y,m,dd]=d.split('-').map(Number);return dd+' '+MONTHS[m-1]};
