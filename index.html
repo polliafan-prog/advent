@@ -76,6 +76,15 @@ h1{font-family:var(--display);font-weight:400;text-align:center;margin:6px 0 10p
 .plate{position:absolute;z-index:2;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:.55cqw;padding:.7cqw .8cqw;
   background:#ecd8c2;border:max(1.2px,.2cqw) solid var(--line);border-radius:.5cqw}
 .pl-txt svg{width:1.3cqw;height:1.3cqw;min-width:9px;min-height:9px;margin-right:.5cqw;vertical-align:-10%}
+.bookmark{position:absolute;z-index:0;display:none;align-items:flex-start;justify-content:center;padding-top:.55cqw;text-decoration:none;
+  background:linear-gradient(180deg,#8e2a2a,#6e1c1e);color:var(--cream);border-radius:.3cqw .3cqw 0 0;
+  box-shadow:0 -.3cqw .8cqw rgba(40,6,8,.25);transform-origin:50% 100%;transition:transform .2s}
+.bookmark span{font:500 max(7.5px,1.12cqw)/1 var(--body);white-space:nowrap;letter-spacing:.02em}
+.bookmark b{font-weight:700;color:var(--gold2)}
+.bookmark::after{content:"";position:absolute;right:-1.1cqw;top:0;width:1.2cqw;height:100%;background:#5a1416;clip-path:polygon(0 0,100% 50%,0 100%)}
+.bookmark.show{display:flex;animation:bm .7s cubic-bezier(.3,1.4,.5,1)}
+.bookmark:hover{transform:translateY(-.4cqw)}
+@keyframes bm{from{transform:translateY(60%)}}
 .pl-lock{display:flex;justify-content:center;align-items:center;color:var(--line);cursor:pointer}
 .pl-lock svg{width:2.6cqw;height:2.6cqw;min-width:16px;min-height:16px}
 .pl-s a{color:var(--wine);text-decoration:underline;text-underline-offset:2px}
@@ -453,7 +462,7 @@ footer a{color:var(--gold2);text-decoration:none;font-weight:600}
 const ADVENT = [
   { date:'2026-12-01', icon:'tree', cover:'elochka', title:'Новогодний мир: ёлочка', sub:'Артикуляционная гимнастика',
     text:'Наряжаем большую ёлку на заснеженной площади: каждая игрушка открывает упражнение артикуляционной гимнастики.',
-    link:'https://polliafan-prog.github.io/novogodnyaya-elochka/index.html' },
+    link:'https://polliafan-prog.github.io/novogodnyaya-elochka/' },
   { date:'2026-12-05', icon:'gift', cover:'polyanka', title:'Зимняя полянка', sub:'Звук Ль в словах',
     text:'Аксолотль Лики гуляет по снежной полянке, а в каждой лилии спрятана картинка. Назови её или скажи фразу «В лилии лиса».',
     link:'https://polliafan-prog.github.io/aksolotli-li/' },
@@ -496,7 +505,7 @@ const TODAY=mskToday();
 const human=d=>{const [y,m,dd]=d.split('-').map(Number);return dd+' '+MONTHS[m-1]};
 const daysBetween=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
 const plural=(n,f)=>{const a=n%10,b=n%100;return n+' '+(a==1&&b!=11?f[0]:a>=2&&a<=4&&(b<12||b>14)?f[1]:f[2])};
-const isOpen=i=>TODAY>=ADVENT[i].date;
+const isOpen=i=>TODAY>=ADVENT[i].date&&!!ADVENT[i].link;   // без ссылки окошко остаётся закрытым
 const KEY='advent2026-opened';
 let seen=[];try{seen=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){}
 const markSeen=i=>{if(!seen.includes(i)){seen.push(i);try{localStorage.setItem(KEY,JSON.stringify(seen))}catch(e){}}};
@@ -504,7 +513,12 @@ const $=id=>document.getElementById(id);
 
 /* ---------- звуки ---------- */
 let AC=null;
-function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+function ac(){if(AC&&AC.state==='closed')AC=null;if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC}
+// звук адвента не должен мешать игре: игру открываем в этой же вкладке, а свой звук выключаем
+function muteAdvent(){try{if(AC&&AC.state!=='closed'){AC.close()}}catch(e){}AC=null}
+document.addEventListener('click',e=>{const g=e.target.closest&&e.target.closest('a[data-game]');if(g)muteAdvent()},true);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)muteAdvent()});
+addEventListener('pagehide',muteAdvent);
 function drop(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),g=a.createGain();   // тихая «капелька»
   o.type='sine';o.frequency.setValueAtTime(1250,t);o.frequency.exponentialRampToValueAtTime(420,t+.09);
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.09,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.14);
@@ -574,6 +588,11 @@ ADVENT.forEach((w,i)=>{
   const L=PLATES[i],pl=document.createElement('div');pl.className='plate';pl.dataset.i=i;
   Object.assign(pl.style,{left:L.x/9+'%',top:L.y/9+'%',width:L.w/9+'%',height:L.h/9+'%'});
   wins.appendChild(pl);
+  if(w.author){const st=document.createElement('a');st.className='bookmark';st.dataset.i=i;st.href=w.author.tg;st.target='_blank';st.rel='noopener';
+    st.title='Канал автора игры: '+w.author.tgName;
+    Object.assign(st.style,{left:(P.x+P.w-166)/9+'%',top:(P.y-27)/9+'%',width:150/9+'%',height:36/9+'%'});
+    st.innerHTML=`<span>автор игры — <b>${w.author.name}</b></span>`;
+    wins.appendChild(st)}
   wins.appendChild(b);
 });
 function paint(){
@@ -584,17 +603,18 @@ function paint(){
     if(pl.dataset.st===st)return;pl.dataset.st=st;
     if(st==='locked')pl.innerHTML=`<span class="pl-lock" title="Откроется ${human(w.date)}"><svg viewBox="0 0 16 16"><rect x="3" y="7" width="10" height="8" rx="2" fill="currentColor"/><path d="M5 7V5a3 3 0 0 1 6 0v2" stroke="currentColor" stroke-width="1.6" fill="none"/></svg></span>`;
     else if(st==='ready')pl.innerHTML=`<button class="pl-btn fill" type="button">Открыть окошко</button>`;
-    else pl.innerHTML=w.link?`<span class="pl-t">${w.title}</span><span class="pl-s">${w.author?`<a href="${w.author.tg}" target="_blank" rel="noopener">${w.author.who}</a>`:w.sub}</span><span class="pl-row"><a class="pl-btn fill" href="${w.link}" target="_blank" rel="noopener">▶ Играть</a><button class="pl-btn ghost" type="button" title="Скопировать ссылку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Ссылка</button></span>`
+    else pl.innerHTML=w.link?`<span class="pl-t">${w.title}</span><span class="pl-s">${w.author?`<a href="${w.author.tg}" target="_blank" rel="noopener">${w.author.who}</a>`:w.sub}</span><span class="pl-row"><a class="pl-btn fill" href="${w.link}" data-game>▶ Играть</a><button class="pl-btn ghost" type="button" title="Скопировать ссылку"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg>Ссылка</button></span>`
                              :`<span class="pl-txt">подарок скоро</span>`;
     pl.querySelectorAll('.pl-btn').forEach(x=>x.addEventListener('click',e=>{
       if(x.tagName==='A'){drop();return}
       if(st==='ready')tap(i);else{drop();copy(w.link,'Ссылка на игру скопирована')}}));
     pl.addEventListener('click',e=>{if(!e.target.closest('.pl-btn')&&st==='locked')tap(i)});
   });
-  const n=ADVENT.findIndex((w,i)=>!isOpen(i)),el=$('next');
+  document.querySelectorAll('.bookmark').forEach(st=>{const i=+st.dataset.i;st.classList.toggle('show',isOpen(i)&&seen.includes(i))});
+  const n=ADVENT.findIndex((w,i)=>w.date>TODAY),el=$('next');
   const ready=ADVENT.findIndex((w,i)=>isOpen(i)&&!seen.includes(i));
   if(ready>=0) el.innerHTML='Сегодня можно открыть окошко <b>'+human(ADVENT[ready].date)+'</b>. Нажмите на него!';
-  else if(n<0) el.innerHTML='Все окошки открыты. <b>С Новым годом!</b>';
+  else if(n<0) el.innerHTML=ADVENT.every((w,i)=>isOpen(i))?'Все окошки открыты. <b>С Новым годом!</b>':'Скоро здесь появится новая игра!';
   else{const k=daysBetween(TODAY,ADVENT[n].date);
     el.innerHTML=(n===0?'Первое окошко':'Следующее окошко')+' откроется <b>'+human(ADVENT[n].date)+'</b>'+(k===1?', уже завтра':', через '+plural(k,['день','дня','дней']))}
 }
@@ -604,7 +624,7 @@ let toastT;
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('show');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600)}
 function tap(i){
   drop();const b=document.querySelector('.win[data-i="'+i+'"]');
-  if(!isOpen(i)){const k=daysBetween(TODAY,ADVENT[i].date);
+  if(!isOpen(i)){const k=Math.max(1,daysBetween(TODAY,ADVENT[i].date));
     toast('Это окошко откроется '+human(ADVENT[i].date)+(k===1?', уже завтра':', через '+plural(k,['день','дня','дней'])));
     b.animate([{transform:'translateX(0)'},{transform:'translateX(-5px)'},{transform:'translateX(5px)'},{transform:'translateX(0)'}],{duration:300});return}
   if(!seen.includes(i)){markSeen(i);b.scrollIntoView({behavior:'smooth',block:'center'});paint();bells();
@@ -619,7 +639,7 @@ function show(i){const w=ADVENT[i];
   $('mP').textContent=w.text||'Загляните сюда чуть позже, подарок скоро появится. А чтобы не пропустить, подпишитесь на тгк.';
   $('mPromo').innerHTML=w.promo?`<div class="promo">Ваш новогодний промокод на скидку на платные игры:<b>${w.promo}</b></div>`:'';
   $('mB').innerHTML=w.link
-    ?`<a class="btn" href="${w.link}" target="_blank" rel="noopener" data-click>▶&nbsp; Играть</a>
+    ?`<a class="btn" href="${w.link}" data-game>▶&nbsp; Играть</a>
       <div class="linkrow"><input id="gLink" readonly value="${w.link}" aria-label="Ссылка на игру"><button id="gCopy" type="button" data-click>Скопировать</button></div>
       <div class="linkhint">Сохраните ссылку, чтобы играть на занятиях</div>`
     :'<span class="btn off">Подарок скоро появится</span>';
